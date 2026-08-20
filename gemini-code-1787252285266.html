@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, orientation=landscape">
+  <title>GTA 5 - Web Edition (Gunshots & Drivable Cars)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { background: #000; color: #fff; font-family: 'Segoe UI', Arial, sans-serif; overflow: hidden; touch-action: none; width: 100vw; height: 100vh; }
+
+    /* DİKEY (PORTRAIT) UYARI EKRANI */
+    #orientationWarning {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: #050508; z-index: 9999; display: none;
+      flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 20px; border: 5px solid #e67e22;
+    }
+    #orientationWarning h2 { font-size: clamp(20px, 5vw, 28px); color: #e67e22; margin-bottom: 12px; font-weight: 900; letter-spacing: 2px; }
+    #orientationWarning p { font-size: clamp(12px, 3vw, 15px); color: #ccc; max-width: 450px; line-height: 1.6; }
+    
+    @media (max-width: 900px) and (orientation: portrait) {
+      #orientationWarning { display: flex; }
+    }
+
+    /* VIGNETTE & SCOPE */
+    .vignette-overlay {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 2000;
+      background: radial-gradient(circle, transparent 60%, rgba(0,0,0,0.85) 100%);
+    }
+
+    #scopeOverlay {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 1500; display: none;
+      justify-content: center; align-items: center;
+      background: radial-gradient(circle, transparent 35%, rgba(0,0,0,0.95) 55%);
+    }
+    .scope-inner {
+      position: relative; width: min(80vw, 650px); height: min(80vw, 650px); border-radius: 50%;
+      border: 4px solid #111; box-shadow: inset 0 0 50px rgba(0,0,0,0.9), 0 0 0 9999px rgba(0,0,0,0.85);
+      display: flex; justify-content: center; align-items: center;
+    }
+    .scope-crosshair-h { position: absolute; width: 100%; height: 2px; background: #e67e22; }
+    .scope-crosshair-v { position: absolute; height: 100%; width: 2px; background: #e67e22; }
+    .scope-dots { position: absolute; width: 10px; height: 10px; border: 2px solid #e67e22; border-radius: 50%; }
+
+    /* MOBİL KONTROL BUTONLARI */
+    #mobileControls {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 1200; display: none;
+    }
+    .mob-btn {
+      position: absolute; pointer-events: auto; background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.4); color: #fff; font-weight: bold;
+      border-radius: 50%; display: flex; justify-content: center; align-items: center;
+      font-size: 14px; backdrop-filter: blur(4px);
+    }
+    .mob-btn:active { background: rgba(230, 126, 34, 0.7); border-color: #e67e22; }
+
+    #joystickZone {
+      position: absolute; bottom: 20px; left: 20px; width: 140px; height: 140px;
+      pointer-events: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 255, 255, 0.15); display: flex; justify-content: center; align-items: center;
+    }
+    #joystickThumb {
+      width: 55px; height: 55px; background: rgba(230, 126, 34, 0.65);
+      border: 2px solid #e67e22; border-radius: 50%; position: absolute;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+
+    #btnFire { bottom: 20px; right: 20px; width: 65px; height: 65px; background: rgba(230, 126, 34, 0.5); border-color: #e67e22; font-size: 11px; }
+    #btnReload { bottom: 95px; right: 25px; width: 45px; height: 45px; font-size: 10px; }
+    #btnScope { bottom: 25px; right: 95px; width: 45px; height: 45px; font-size: 9px; }
+    #btnCar { bottom: 85px; right: 95px; width: 45px; height: 45px; font-size: 8.5px; border-radius: 8px; background: rgba(41, 128, 185, 0.6); border: 2px solid #3498db; }
+    #btnSwitch { top: 15px; right: 15px; width: 45px; height: 45px; font-size: 9px; pointer-events: auto; position: absolute; border-radius: 8px; background: rgba(0,0,0,0.6); border: 2px solid #e67e22; color: #e67e22; }
+    #btnPause { top: 15px; right: 70px; width: 45px; height: 45px; font-size: 8px; pointer-events: auto; position: absolute; border-radius: 8px; background: rgba(0,0,0,0.6); border: 2px solid #e67e22; color: #e67e22; }
+
+    /* INTRO */
+    #introOverlay {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: #050508; z-index: 1000; display: flex; justify-content: center; align-items: center;
+      transition: opacity 1.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 1.5s ease;
+      cursor: pointer;
+    }
+    .intro-stage {
+      position: absolute; width: 100%; height: 100%; display: none;
+      flex-direction: column; justify-content: center; align-items: center;
+      opacity: 0; transition: opacity 1.2s ease-in-out; text-align: center; overflow: hidden; padding: 20px;
+    }
+    .intro-stage.active { display: flex; opacity: 1; }
+    .warning-box {
+      width: 100%; max-width: 650px; padding: 25px; background: rgba(10, 12, 18, 0.94);
+      border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      border-left: 5px solid #e67e22; text-align: left;
+    }
+    .warning-box h2 { font-size: clamp(16px, 3.5vw, 22px); color: #e67e22; letter-spacing: 2px; margin-bottom: 12px; font-weight: 900; }
+    .warning-box p { font-size: clamp(11px, 2.5vw, 13.5px); color: #ccc; line-height: 1.5; }
+
+    .logo-reveal-container {
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      animation: logoCinematic 3.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes logoCinematic {
+      0% { transform: scale(0.8) translateY(20px); filter: blur(10px) brightness(0); opacity: 0; }
+      40% { filter: blur(0px) brightness(1.2); opacity: 1; }
+      100% { transform: scale(1) translateY(0); filter: brightness(1); opacity: 1; }
+    }
+    .intro-logo-main { font-size: clamp(45px, 10vw, 80px); font-weight: 900; line-height: 0.85; text-transform: uppercase; font-family: 'Impact', sans-serif; color: #fff; }
+    .intro-logo-sub { font-size: clamp(30px, 7vw, 55px); font-weight: 900; color: #e67e22; font-family: 'Impact', sans-serif; letter-spacing: 4px; margin-top: 5px; }
+
+    .slideshow-bg {
+      position: absolute; top: -5%; left: -5%; width: 110%; height: 110%;
+      background-size: cover; background-position: center; transition: opacity 1.2s ease-in-out;
+      filter: brightness(0.65) contrast(1.1); animation: kenBurns 12s infinite alternate ease-in-out;
+    }
+    @keyframes kenBurns { 0% { transform: scale(1) translate(0, 0); } 100% { transform: scale(1.1) translate(-10px, -5px); } }
+
+    .loading-container {
+      position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+      width: 90%; max-width: 600px; background: rgba(10, 12, 18, 0.92); padding: 15px 20px;
+      border-radius: 6px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); z-index: 10; backdrop-filter: blur(10px);
+      border-bottom: 3px solid #e67e22;
+    }
+    .loading-info { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #e67e22; letter-spacing: 1px; margin-bottom: 6px; text-transform: uppercase; }
+    .loading-step-text { font-size: 10.5px; color: #bbb; margin-bottom: 6px; text-align: left; font-weight: 600; }
+    .loading-bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+    .loading-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #e67e22, #f39c12); transition: width 0.15s ease-out; }
+    .skip-btn {
+      position: absolute; top: 15px; right: 15px; background: rgba(15, 18, 25, 0.9);
+      border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 8px 14px;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 1px; border-radius: 4px;
+      cursor: pointer; z-index: 1010; transition: all 0.3s ease; box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+    }
+    .skip-btn:hover { background: #e67e22; border-color: #e67e22; }
+
+    /* ANA MENÜ */
+    #mainMenu {
+      position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: linear-gradient(to right, rgba(0,0,0,0.8), rgba(0,0,0,0.4)),
+                  url('https://images.alphacoders.com/462/462002.jpg') center/cover no-repeat;
+      z-index: 100; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .menu-center-container {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      display: flex; flex-direction: row; width: 85%; max-width: 780px; height: auto; min-height: 280px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.9); border-radius: 6px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    @media(max-height: 500px) {
+      .menu-center-container { top: 55%; min-height: 200px; }
+      .menu-image-card { display: none; }
+    }
+    .menu-text-card {
+      flex: 1.3; background: rgba(12, 14, 20, 0.95); backdrop-filter: blur(12px);
+      padding: 20px; display: flex; flex-direction: column; justify-content: flex-start;
+      position: relative;
+    }
+    .menu-text-card h2 { font-size: clamp(20px, 3.5vw, 26px); font-weight: 900; color: #fff; margin-bottom: 4px; }
+    .menu-text-card h4 { font-size: clamp(12px, 2vw, 13.5px); font-weight: 700; color: #e67e22; margin-bottom: 10px; }
+    .menu-text-card p { font-size: clamp(11px, 1.8vw, 12.5px); color: #aaa; line-height: 1.4; margin-bottom: 6px; }
+    .menu-image-card { flex: 0.9; background: url('https://images2.alphacoders.com/543/543884.jpg') center/cover no-repeat; }
+
+    .gta-logo-box { position: absolute; bottom: 65px; left: 20px; z-index: 105; }
+    .gta-logo-main { font-size: clamp(28px, 6vw, 38px); font-weight: 900; line-height: 0.85; text-transform: uppercase; font-family: 'Impact', sans-serif; color: #fff; }
+    .gta-logo-sub { font-size: clamp(24px, 5vw, 32px); font-weight: 900; color: #e67e22; font-family: 'Impact', sans-serif; letter-spacing: 2px; }
+
+    .bottom-nav-bar {
+      width: 100%; height: 50px; background: rgba(8, 9, 12, 0.96);
+      display: flex; justify-content: flex-end; align-items: center; padding: 0 20px; gap: 8px;
+      position: absolute; bottom: 0; left: 0; z-index: 102; flex-wrap: wrap;
+    }
+    .nav-item {
+      font-size: clamp(10px, 1.8vw, 11.5px); font-weight: 800; color: #aaa; text-transform: uppercase;
+      letter-spacing: 1px; cursor: pointer; transition: all 0.2s ease;
+      padding: 5px 8px; border-radius: 4px;
+    }
+    .nav-item:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    .nav-item.highlight { color: #e67e22; background: rgba(230, 126, 34, 0.15); }
+    .nav-item.ultra-badge { color: #f1c40f; background: rgba(241, 196, 15, 0.2); border: 1px solid #f1c40f; }
+
+    /* GENEL MODAL STİLLERİ */
+    .custom-modal {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 90%; max-width: 560px; max-height: 85vh; overflow-y: auto;
+      background: rgba(12, 14, 20, 0.98); backdrop-filter: blur(15px);
+      border-radius: 6px; padding: 20px;
+      z-index: 150; display: none; box-shadow: 0 25px 50px rgba(0,0,0,0.9);
+      border-top: 4px solid #e67e22; text-align: left;
+    }
+    .custom-modal h3 { font-size: 18px; color: #e67e22; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid #333; }
+    .custom-modal p { font-size: 12.5px; color: #ccc; margin-bottom: 10px; line-height: 1.4; }
+
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 15px; width: 100%; }
+    @media(max-width: 600px) { .settings-grid { grid-template-columns: 1fr; } }
+    .setting-item { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+    .setting-item label { font-size: 11px; font-weight: 700; color: #bbb; letter-spacing: 0.5px; text-transform: uppercase; }
+    .setting-item input[type="range"] { width: 100%; accent-color: #e67e22; cursor: pointer; height: 5px; background: #333; border-radius: 3px; }
+    .setting-item select { background: #1a1d26; color: #fff; border: none; padding: 5px 8px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11.5px; }
+    .checkbox-item { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.04); padding: 6px 10px; border-radius: 4px; }
+    .checkbox-item input { width: 15px; height: 15px; accent-color: #e67e22; cursor: pointer; }
+
+    /* PAUSE MENÜSÜ */
+    #pauseMenu {
+      position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: radial-gradient(circle, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.92) 100%);
+      backdrop-filter: blur(10px);
+      z-index: 200; display: none; flex-direction: column; justify-content: space-between;
+      padding: 12px 20px;
+    }
+    .gta-pause-header { display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 8px; }
+    .gta-pause-title { font-size: clamp(22px, 4vw, 32px); font-weight: 900; color: #fff; font-family: 'Impact', sans-serif; letter-spacing: 1px; }
+    .gta-char-hud {
+      display: flex; align-items: center; gap: 10px; background: rgba(15, 18, 25, 0.92);
+      padding: 5px 10px; border-radius: 4px; border-left: 3px solid #e67e22;
+    }
+    .gta-char-details { display: flex; flex-direction: column; align-items: flex-end; }
+    .gta-char-name { font-size: 12px; font-weight: 900; color: #fff; }
+    .gta-char-time { font-size: 10px; color: #aaa; font-weight: 600; }
+    .gta-char-cash { font-size: 13px; color: #2ecc71; font-weight: 900; }
+
+    .gta-tabs-container {
+      display: flex; align-items: center; justify-content: center; width: 100%; margin: 6px 0;
+      background: rgba(10, 12, 16, 0.9); border-radius: 4px; overflow-x: auto; white-space: nowrap;
+    }
+    .tab-arrow { font-size: 14px; color: #777; padding: 0 8px; cursor: pointer; }
+    .tab-arrow:hover { color: #fff; }
+    .gta-tab {
+      flex: 1; text-align: center; padding: 8px 10px; font-size: clamp(10px, 1.8vw, 11.5px); font-weight: 800;
+      color: #888; letter-spacing: 1px; cursor: pointer; text-transform: uppercase; transition: all 0.2s ease;
+    }
+    .gta-tab.active { background: #ffffff; color: #000; font-weight: 900; }
+
+    .gta-pause-content {
+      flex: 1; margin: 6px 0; position: relative; overflow: hidden;
+      display: flex; justify-content: center; align-items: center;
+      background: rgba(12, 15, 22, 0.88); border-radius: 6px;
+    }
+    .tab-view { display: none; width: 100%; height: 100%; position: relative; }
+    .tab-view.active { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+
+    .gta-map-box { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .gta-map-image { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.85) contrast(1.15); }
+    .map-blip-player {
+      position: absolute; top: 48%; left: 52%; width: 12px; height: 12px;
+      background: #00a8ff; border: 2px solid #fff; border-radius: 50%; transform: translate(-50%, -50%);
+    }
+    .map-info-card { position: absolute; bottom: 12px; left: 12px; background: rgba(10, 12, 18, 0.9); padding: 6px 12px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+
+    .pause-card-box { background: rgba(18, 22, 30, 0.96); padding: 15px; border-radius: 6px; width: 90%; max-width: 620px; text-align: center; border-left: 4px solid #e67e22; max-height: 75vh; overflow-y: auto; }
+    .gta-pause-footer { width: 100%; height: 25px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; font-size: 10.5px; font-weight: 700; color: #aaa; flex-wrap: wrap; }
+    .gta-pause-footer div { display: flex; align-items: center; gap: 4px; }
+    kbd { background: #fff; color: #000; padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 9.5px; font-weight: bold; }
+
+    .btn { padding: 8px 16px; font-size: 12px; font-weight: 800; background: #e67e22; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: 0.2s; width: 100%; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+    .btn:hover { background: #d35400; }
+    .btn-secondary { background: rgba(50,55,70,0.8); }
+    .btn-ultra { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-weight: 900; }
+
+    /* MAĞAZA VE AVATAR GRID ÖĞELERİ */
+    .store-grid, .avatar-grid, .map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; width: 100%; margin-top: 10px; }
+    .store-item, .avatar-item, .map-item {
+      background: rgba(25, 30, 42, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 10px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .store-item:hover, .avatar-item:hover, .map-item:hover { border-color: #e67e22; transform: translateY(-2px); }
+    .store-item.owned { border-color: #2ecc71; }
+    .avatar-item.selected, .map-item.selected { border-color: #3498db; background: rgba(52, 152, 219, 0.2); }
+
+    #hud { position: absolute; top: 12px; left: 12px; background: rgba(10,12,18,0.85); padding: 8px 12px; border-radius: 4px; pointer-events: none; z-index: 10; display: none; border-left: 3px solid #e67e22; font-size: 11.5px; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: rgba(255, 255, 255, 0.9); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; display: none; }
+
+    #weaponWheelOverlay { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 80; }
+    .wheel-container { position: relative; width: 260px; height: 260px; border-radius: 50%; background: rgba(15, 18, 25, 0.95); display: flex; justify-content: center; align-items: center; border: 2px solid rgba(230,126,34,0.3); }
+    .wheel-card { position: absolute; width: 95px; height: 60px; background: rgba(25, 30, 42, 0.9); border-radius: 6px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; font-size: 11px; color: #ccc; }
+    .wheel-card.active { background: rgba(230, 126, 34, 0.4); color: #fff; border: 1px solid #e67e22; }
+    #slot-top { top: 10px; } #slot-right { right: 10px; } #slot-bottom { bottom: 10px; } #slot-left { left: 10px; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div id="orientationWarning">
+  <h2>TELEFONUNUZU YATAY ÇEVİRİN</h2>
+  <p>GTA 5 Web Edition, sabit yatay (landscape) modda çalışacak şekilde optimize edilmiştir. Lütfen cihazınızı yan çevirin.</p>
+</div>
+
+<div class="vignette-overlay"></div>
+
+<div id="scopeOverlay">
+  <div class="scope-inner">
+    <div class="scope-crosshair-h"></div>
+    <div class="scope-crosshair-v"></div>
+    <div class="scope-dots"></div>
+  </div>
+</div>
+
+<div id="mobileControls">
+  <div id="joystickZone">
+    <div id="joystickThumb"></div>
+  </div>
+  <div class="mob-btn" id="btnFire">ATEŞ</div>
+  <div class="mob-btn" id="btnReload">R</div>
+  <div class="mob-btn" id="btnScope">ZOOM</div>
+  <div class="mob-btn" id="btnCar">ARABA</div>
+  <div class="mob-btn" id="btnSwitch">SİLAH</div>
+  <div class="mob-btn" id="btnPause">PAUSE</div>
+</div>
+
+<div id="introOverlay" onclick="ensureAudioContext()">
+  <button class="skip-btn" onclick="skipIntro(event)">GEÇ [SPACE]</button>
+  <div class="intro-stage active" id="introStage1">
+    <div class="warning-box">
+      <h2>GTA 5 - WEB EDITION</h2>
+      <p>Silah sesleri ve sürülebilir araçlar yükleniyor...</p>
+    </div>
+  </div>
+  <div class="intro-stage" id="introStage2">
+    <div class="logo-reveal-container">
+      <div class="intro-logo-main">GTA 5</div>
+      <div class="intro-logo-sub">WEB EDITION</div>
+    </div>
+  </div>
+  <div class="intro-stage" id="introStage3">
+    <div class="slideshow-bg" id="introSlideshow"></div>
+    <div class="loading-container">
+      <div class="loading-info">
+        <span id="loadingTitleText">LOS SANTOS YÜKLENİYOR...</span>
+        <span id="loadingPercent">0%</span>
+      </div>
+      <div class="loading-step-text" id="loadingStepText">Önbelleğe alınıyor...</div>
+      <div class="loading-bar-bg">
+        <div class="loading-bar-fill" id="loadingBarFill"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="mainMenu">
+  <div class="menu-center-container">
+    <div class="menu-text-card">
+      <h2 id="menuTitleMain">Grand Theft Auto V</h2>
+      <h4 id="menuSubMain">Silah Sesleri ve Araç Sürüşü</h4>
+      <p id="menuDesc1">Sokaktaki arabalara [F] tuşu ile binebilir, gerçekçi silah sesleriyle çatışmalara girebilirsiniz.</p>
+      <p id="menuDesc2">Mağazadan ekipman alın, haritanızı seçin ve savaşa katılın.</p>
+    </div>
+    <div class="menu-image-card"></div>
+  </div>
+
+  <div class="gta-logo-box">
+    <div class="gta-logo-main">GTA</div>
+    <div class="gta-logo-sub">V</div>
+  </div>
+
+  <div class="bottom-nav-bar">
+    <div class="nav-item" onclick="quitGame()">ÇIKIŞ</div>
+    <div class="nav-item" onclick="openModal('mapModal')">HARİTALAR</div>
+    <div class="nav-item" onclick="openModal('avatarModal')">AVATAR</div>
+    <div class="nav-item" onclick="openModal('storeModal')">MAĞAZA</div>
+    <div class="nav-item ultra-badge" onclick="openModal('ultraModal')">⭐ ULTRA</div>
+    <div class="nav-item" onclick="openModal('mainSettingsModal')">AYARLAR</div>
+    <div class="nav-item highlight" onclick="startGame()">OYUNA BAŞLA</div>
+  </div>
+
+  <!-- HARİTA SEÇİM MODALI -->
+  <div id="mapModal" class="custom-modal">
+    <h3>🗺️ HARİTA SEÇİMİ</h3>
+    <p>Operasyon bölgesini belirleyin:</p>
+    <div class="map-grid">
+      <div class="map-item selected" onclick="setMap('downtown', this)"><b>Los Santos Merkez</b><br><small>Şehir, Yollar & Arabalar</small></div>
+      <div class="map-item" onclick="setMap('desert', this)"><b>Grand Senora Çölü</b><br><small>Açık Alan & Kum</small></div>
+      <div class="map-item" onclick="setMap('docks', this)"><b>Liman Bölgesi</b><br><small>Endüstriyel Konteynerler</small></div>
+    </div>
+    <button class="btn btn-secondary" style="margin-top: 15px;" onclick="closeModal('mapModal')">KAPAT</button>
+  </div>
+
+  <!-- AVATAR / KARAKTER MODALI -->
+  <div id="avatarModal" class="custom-modal">
+    <h3>👤 AVATAR VE KIYAFET ÖZELLEŞTİRME</h3>
+    <p>Karakter görünümünüzü seçin:</p>
+    <div class="avatar-grid">
+      <div class="avatar-item selected" onclick="setAvatar('Franklin', this)"><b>Franklin</b><br><small>Sokak Tarzı</small></div>
+      <div class="avatar-item" onclick="setAvatar('Michael', this)"><b>Michael</b><br><small>Takım Elbise</small></div>
+      <div class="avatar-item" onclick="setAvatar('Trevor', this)"><b>Trevor</b><br><small>Asi / Çılgın</small></div>
+    </div>
+    <button class="btn btn-secondary" style="margin-top: 15px;" onclick="closeModal('avatarModal')">KAPAT</button>
+  </div>
+
+  <!-- MAĞAZA / STOREFRONT MODALI -->
+  <div id="storeModal" class="custom-modal">
+    <h3>🛒 MAĞAZA & PAZAR (STOREFRONT)</h3>
+    <p>Mevcut Bakiye: <b id="playerCash" style="color: #2ecc71;">$1,250,400</b></p>
+    <div class="store-grid">
+      <div class="store-item" id="storeItem1" onclick="buyStoreItem('Armor', 50000, 'storeItem1')"><b>Çelik Yelek</b><br><small>$50,000</small></div>
+      <div class="store-item" id="storeItem2" onclick="buyStoreItem('GoldSkin', 200000, 'storeItem2')"><b>Altın Silah Kaplaması</b><br><small>$200,000</small></div>
+      <div class="store-item" id="storeItem3" onclick="buyStoreItem('AmmoPack', 10000, 'storeItem3')"><b>Tam Mermi Paketi</b><br><small>$10,000</small></div>
+    </div>
+    <button class="btn btn-secondary" style="margin-top: 15px;" onclick="closeModal('storeModal')">KAPAT</button>
+  </div>
+
+  <!-- ULTRA SÜRÜM MODALI -->
+  <div id="ultraModal" class="custom-modal" style="border-top-color: #f1c40f;">
+    <h3 style="color: #f1c40f;">⭐ GTA 5 ULTRA SÜRÜM</h3>
+    <p>Ultra Sürüm ile sınırsız mermi, özel altın kaplama silahlar ve özel haritalara erişim kazanın.</p>
+    <div style="background: rgba(241,196,15,0.1); padding: 10px; border-radius: 4px; margin: 10px 0; border: 1px solid #f1c40f;">
+      <b>Özellikler:</b><br>
+      • Sınırsız Cephane ve Hızlı Doldurma<br>
+      • Özel Ultra Haritalar<br>
+      • Özel Karakter Kostümleri
+    </div>
+    <button class="btn btn-ultra" onclick="activateUltraVersion()">ULTRA SÜRÜME YÜKSELT</button>
+    <button class="btn btn-secondary" style="margin-top: 8px;" onclick="closeModal('ultraModal')">KAPAT</button>
+  </div>
+
+  <!-- AYARLAR MODALI -->
+  <div id="mainSettingsModal" class="custom-modal">
+    <h3>⚙️ OYUN AYARLARI</h3>
+    <div class="settings-grid" style="grid-template-columns: 1fr; gap: 10px;">
+      <div class="setting-item">
+        <label>Dil / Language</label>
+        <select class="langInput" onchange="updateSettingsFromUI(this)">
+          <option value="tr">Türkçe (Turkish)</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label>Hassasiyet</label>
+        <input type="range" class="sensInput" min="0.001" max="0.008" step="0.0005" value="0.003" oninput="updateSettingsFromUI(this)">
+      </div>
+      <div class="setting-item">
+        <label>Görüş Açısı (FOV)</label>
+        <input type="range" class="fovInput" min="60" max="110" step="5" value="75" oninput="updateSettingsFromUI(this)">
+      </div>
+      <div class="setting-item">
+        <label>Sis Yoğunluğu</label>
+        <input type="range" class="fogInput" min="0.001" max="0.015" step="0.001" value="0.004" oninput="updateSettingsFromUI(this)">
+      </div>
+      <div class="setting-item">
+        <label>Günün Saati (Atmosfer)</label>
+        <select class="timeInput" onchange="updateSettingsFromUI(this)">
+          <option value="day">Gündüz</option>
+          <option value="sunset">Gün Batımı</option>
+          <option value="night">Gece</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label>Ana Ses Seviyesi</label>
+        <input type="range" class="volInput" min="0" max="1" step="0.05" value="0.8" oninput="updateSettingsFromUI(this)">
+      </div>
+      <div class="checkbox-item">
+        <label style="font-size:11px; font-weight:bold; color:#ccc;">Gölgeler (Performans)</label>
+        <input type="checkbox" class="shadowInput" checked onchange="updateSettingsFromUI(this)">
+      </div>
+      <div class="checkbox-item">
+        <label style="font-size:11px; font-weight:bold; color:#ccc;">Ters Y Ekseni (Invert Y)</label>
+        <input type="checkbox" class="invertInput" onchange="updateSettingsFromUI(this)">
+      </div>
+    </div>
+    <button class="btn btn-secondary" style="margin-top: 12px;" onclick="closeModal('mainSettingsModal')">KAPAT VE KAYDET</button>
+  </div>
+</div>
+
+<div id="pauseMenu">
+  <div class="gta-pause-header">
+    <div class="gta-pause-title">GTA 5 PAUSE</div>
+    <div class="gta-char-hud">
+      <div class="gta-char-details">
+        <span class="gta-char-name" id="pauseAvatarName">FRANKLIN</span>
+        <span class="gta-char-time">LOS SANTOS 14:30</span>
+        <span class="gta-char-cash" id="pauseCashDisplay">$1,250,400</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="gta-tabs-container">
+    <div class="tab-arrow" onclick="prevTab()">&lt;</div>
+    <div class="gta-tab active" onclick="selectTab(0)">HARİTA</div>
+    <div class="gta-tab" onclick="selectTab(1)">ÖZET</div>
+    <div class="gta-tab" onclick="selectTab(2)">İSTATİSTİK</div>
+    <div class="gta-tab" onclick="selectTab(3)">AYARLAR</div>
+    <div class="gta-tab" onclick="selectTab(4)">OYUN</div>
+    <div class="tab-arrow" onclick="nextTab()">&gt;</div>
+  </div>
+
+  <div class="gta-pause-content">
+    <div class="tab-view active" id="tab-0">
+      <div class="gta-map-box">
+        <img class="gta-map-image" src="https://oyster.ignimgs.com/mediawiki/wiki-api/images/a/a5/Gta_v_map_satellite.png" alt="Map">
+        <div class="map-blip-player"></div>
+        <div class="map-info-card" id="pauseMapInfo">📍 Konum: Los Santos Merkez</div>
+      </div>
+    </div>
+
+    <div class="tab-view" id="tab-1">
+      <div class="pause-card-box">
+        <h3 style="color:#e67e22; margin-bottom:8px; font-size:16px;">SON GÖREV ÖZETİ</h3>
+        <p style="color:#ccc; font-size:12.5px; line-height: 1.4;">Bölgeler güvenli. [F] tuşu ile araçlara binebilir, W-A-S-D ile aracı sürebilirsiniz.</p>
+      </div>
+    </div>
+
+    <div class="tab-view" id="tab-2">
+      <div class="pause-card-box">
+        <h3 style="color:#e67e22; margin-bottom:10px; font-size:16px;">İSTATİSTİKLER</h3>
+        <p style="font-size:12.5px; margin-bottom:6px;">Etkisiz Hale Getirilenler: <b id="statKills" style="color:#e67e22;">0</b></p>
+        <p style="font-size:12.5px; margin-bottom:6px;">Aktif Silah: <b id="statWeapon" style="color:#2ecc71;">Tabanca</b></p>
+        <p style="font-size:12.5px;">Seçilen Avatar: <b id="statAvatar" style="color:#3498db;">Franklin</b></p>
+      </div>
+    </div>
+
+    <div class="tab-view" id="tab-3">
+      <div class="pause-card-box">
+        <h3 style="color:#e67e22; margin-bottom:12px; font-size:16px;">OYUN AYARLARI</h3>
+        <div class="settings-grid">
+          <div class="setting-item" style="grid-column: span 2;">
+            <label>Dil / Language</label>
+            <select class="langInput" onchange="updateSettingsFromUI(this)">
+              <option value="tr">Türkçe (Turkish)</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <label>Hassasiyet</label>
+            <input type="range" class="sensInput" min="0.001" max="0.008" step="0.0005" value="0.003" oninput="updateSettingsFromUI(this)">
+          </div>
+          <div class="setting-item">
+            <label>Görüş Açısı (FOV)</label>
+            <input type="range" class="fovInput" min="60" max="110" step="5" value="75" oninput="updateSettingsFromUI(this)">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-view" id="tab-4">
+      <div class="pause-card-box">
+        <h3 style="color:#fff; margin-bottom:12px; font-size:16px;">OYUN</h3>
+        <button class="btn" onclick="resumeGame()">OYUNA DEVAM ET</button>
+        <button class="btn btn-secondary" onclick="exitToMenu()">ANA MENÜYE DÖN</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="gta-pause-footer">
+    <div>Gezin <kbd>Q</kbd> <kbd>E</kbd></div>
+    <div>Araç Bin/İn <kbd>F</kbd></div>
+    <div onclick="resumeGame()" style="cursor:pointer;">Geri <kbd>Esc</kbd></div>
+    <div>Seç <kbd>↵</kbd></div>
+  </div>
+</div>
+
+<div id="weaponWheelOverlay">
+  <div class="wheel-container">
+    <div id="slot-top" class="wheel-card"><span id="wheelRifle">TÜFEK</span><span style="font-size:8.5px; color:#aaa;">ASSAULT RIFLE</span></div>
+    <div id="slot-right" class="wheel-card"><span id="wheelShotgun">POMPALI</span><span style="font-size:8.5px; color:#aaa;">SHOTGUN</span></div>
+    <div id="slot-bottom" class="wheel-card"><span id="wheelSniper">SNIPER</span><span style="font-size:8.5px; color:#aaa;">SNIPER RIFLE</span></div>
+    <div id="slot-left" class="wheel-card active"><span id="wheelPistol">TABANCA</span><span style="font-size:8.5px; color:#aaa;">PISTOL</span></div>
+  </div>
+</div>
+
+<div id="crosshair"></div>
+<div id="hud">
+  <div style="font-weight: bold; color: #e67e22; margin-bottom: 2px;" id="hudHeader">GTA 5 - LOS SANTOS</div>
+  <div id="status">Durum: Yaya (FPS)</div>
+  <div id="activeWeaponUI" style="color: #2ecc71; font-weight: bold;">Silah: Tabanca</div>
+  <div id="ammoUI" style="color: #f39c12; font-weight: bold;">Mermi: 12 / 12</div>
+  <div id="speed">Hız: 0 km/s</div>
+  <div id="kills" style="color: #e67e22; font-weight: bold; margin-top: 2px;">Skor: 0</div>
+</div>
+
+<script>
+let settings = {
+  lang: 'tr',
+  sens: 0.003,
+  fov: 75,
+  fog: 0.004,
+  vol: 0.8,
+  timeOfDay: 'day',
+  shadows: true,
+  invertY: false
+};
+
+let gameState = 'INTRO';
+let killCount = 0;
+let isTabPressed = false;
+let wheelAngleX = 0, wheelAngleY = 0;
+let currentWeapon = 'pistol';
+let isMouseDown = false;
+let lastFireTime = 0;
+let menuTime = 0;
+let currentPauseTab = 0;
+
+let playerCash = 1250400;
+let currentAvatar = 'Franklin';
+let currentMap = 'downtown';
+let isUltraActive = false;
+
+let playerVelocityY = 0;
+let isGrounded = true;
+let joystickVector = { x: 0, y: 0 };
+
+// ARAÇ SÜRÜŞ SİSTEMİ DEĞİŞKENLERİ
+let parkedCars = [];
+let inVehicle = false;
+let activeCar = null;
+let carSpeed = 0;
+
+let weaponStats = {
+  pistol: { ammo: 12, maxAmmo: 12 },
+  rifle: { ammo: 30, maxAmmo: 30 },
+  shotgun: { ammo: 8, maxAmmo: 8 },
+  sniper: { ammo: 5, maxAmmo: 5 }
+};
+let isReloading = false;
+let isScoped = false;
+let recoilOffset = 0;
+
+// MODAL YÖNETİMİ
+function openModal(id) { document.getElementById(id).style.display = 'block'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function setMap(mapName, elem) {
+  currentMap = mapName;
+  document.querySelectorAll('.map-item').forEach(i => i.classList.remove('selected'));
+  elem.classList.add('selected');
+  document.getElementById('pauseMapInfo').innerText = `📍 Konum: ${mapName === 'downtown' ? 'Los Santos Merkez' : (mapName === 'desert' ? 'Grand Senora Çölü' : 'Liman Bölgesi')}`;
+  applyMapEnvironment();
+}
+
+function setAvatar(avatarName, elem) {
+  currentAvatar = avatarName;
+  document.querySelectorAll('.avatar-item').forEach(i => i.classList.remove('selected'));
+  elem.classList.add('selected');
+  document.getElementById('pauseAvatarName').innerText = avatarName.toUpperCase();
+  document.getElementById('statAvatar').innerText = avatarName;
+}
+
+function buyStoreItem(itemKey, cost, elementId) {
+  if (playerCash >= cost) {
+    playerCash -= cost;
+    document.getElementById('playerCash').innerText = `$${playerCash.toLocaleString()}`;
+    document.getElementById('pauseCashDisplay').innerText = `$${playerCash.toLocaleString()}`;
+    const el = document.getElementById(elementId);
+    el.classList.add('owned');
+    el.innerHTML += `<br><span style="color:#2ecc71; font-weight:bold;">SAHİPSİNİZ</span>`;
+    if(itemKey === 'AmmoPack') {
+      Object.keys(weaponStats).forEach(w => weaponStats[w].ammo = weaponStats[w].maxAmmo);
+      updateWeaponUI();
+    }
+    alert("Ürün başarıyla satın alındı!");
+  } else {
+    alert("Yetersiz bakiye!");
+  }
+}
+
+function activateUltraVersion() {
+  isUltraActive = true;
+  Object.keys(weaponStats).forEach(w => weaponStats[w].maxAmmo = 999);
+  alert("GTA 5 Ultra Sürüm aktif edildi! Sınırsız mermi ve özel özellikler kilidi açıldı.");
+  closeModal('ultraModal');
+}
+
+// AUDIO & SES SİSTEMİ (SİLAH SESLERİ)
+let audioCtx = null;
+let musicInterval = null;
+
+function ensureAudioContext() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playGunshotSound() {
+  if (!audioCtx || settings.vol <= 0) return;
+  const now = audioCtx.currentTime;
+  
+  // Gürültü tamponu oluşturarak patlama/silah sesi sentezleme
+  const bufferSize = audioCtx.sampleRate * 0.35;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.08));
+  }
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1200, now);
+  filter.frequency.exponentialRampToValueAtTime(150, now + 0.3);
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(settings.vol * 1.2, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  noise.start(now);
+}
+
+function playIntroMusicNote(freq, type, duration) {
+  if (settings.vol <= 0 || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(settings.vol * 0.15, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + duration);
+}
+
+function startCinematicMusic() {
+  ensureAudioContext();
+  if (musicInterval) clearInterval(musicInterval);
+  const notes = [110, 130.81, 146.83, 164.81, 196, 220];
+  let step = 0;
+  musicInterval = setInterval(() => {
+    if (gameState !== 'INTRO') { clearInterval(musicInterval); return; }
+    playIntroMusicNote(notes[step % notes.length], 'sawtooth', 0.8);
+    step++;
+  }, 400);
+}
+
+const introImages = [
+  'https://images.alphacoders.com/462/462002.jpg',
+  'https://images2.alphacoders.com/543/543884.jpg',
+  'https://images3.alphacoders.com/587/587563.jpg'
+];
+let introProgress = 0;
+let introTimer = null;
+
+function startIntroSequence() {
+  startCinematicMusic();
+  setTimeout(() => {
+    if (gameState !== 'INTRO') return;
+    document.getElementById('introStage1').classList.remove('active');
+    document.getElementById('introStage2').classList.add('active');
+    setTimeout(() => {
+      if (gameState !== 'INTRO') return;
+      document.getElementById('introStage2').classList.remove('active');
+      document.getElementById('introStage3').classList.add('active');
+      runIntroLoadingBar();
+    }, 3200);
+  }, 2800);
+}
+
+function runIntroLoadingBar() {
+  const bar = document.getElementById('loadingBarFill');
+  const percentText = document.getElementById('loadingPercent');
+  const slideshow = document.getElementById('introSlideshow');
+  slideshow.style.backgroundImage = `url('${introImages[0]}')`;
+
+  introTimer = setInterval(() => {
+    introProgress += 1.5;
+    bar.style.width = introProgress + '%';
+    percentText.innerText = Math.floor(introProgress) + '%';
+    if (introProgress >= 100) { clearInterval(introTimer); finishIntro(); }
+  }, 50);
+}
+
+function skipIntro(e) {
+  if (e) e.stopPropagation();
+  if (introTimer) clearInterval(introTimer);
+  finishIntro();
+}
+
+function finishIntro() {
+  if (musicInterval) clearInterval(musicInterval);
+  const overlay = document.getElementById('introOverlay');
+  overlay.style.opacity = '0';
+  overlay.style.visibility = 'hidden';
+  gameState = 'MENU';
+}
+
+function selectTab(index) {
+  currentPauseTab = index;
+  const tabs = document.querySelectorAll('.gta-tab');
+  const views = document.querySelectorAll('.tab-view');
+  tabs.forEach((tab, i) => tab.classList.toggle('active', i === index));
+  views.forEach((view, i) => view.classList.toggle('active', i === index));
+}
+function nextTab() { selectTab((currentPauseTab + 1) % 5); }
+function prevTab() { selectTab((currentPauseTab - 1 + 5) % 5); }
+
+function updateSettingsFromUI(elem) {
+  if (elem.classList.contains('langInput')) settings.lang = elem.value;
+  if (elem.classList.contains('sensInput')) settings.sens = parseFloat(elem.value);
+  if (elem.classList.contains('fovInput')) settings.fov = parseInt(elem.value);
+  if (elem.classList.contains('fogInput')) settings.fog = parseFloat(elem.value);
+  if (elem.classList.contains('volInput')) settings.vol = parseFloat(elem.value);
+  if (elem.classList.contains('timeInput')) settings.timeOfDay = elem.value;
+  if (elem.classList.contains('shadowInput')) settings.shadows = elem.checked;
+  if (elem.classList.contains('invertInput')) settings.invertY = elem.checked;
+  applySettingsToEngine();
+}
+
+function updateWeaponUI() {
+  const names = { pistol: 'Tabanca', rifle: 'Otomatik Tüfek', shotgun: 'Pompalı', sniper: 'Sniper' };
+  document.getElementById('activeWeaponUI').innerText = `Silah: ${names[currentWeapon]}`;
+  document.getElementById('statWeapon').innerText = names[currentWeapon];
+  const curAmmo = weaponStats[currentWeapon].ammo;
+  const maxAmmo = weaponStats[currentWeapon].maxAmmo;
+  document.getElementById('ammoUI').innerText = `Mermi: ${curAmmo} / ${maxAmmo}`;
+}
+
+function applyMapEnvironment() {
+  if (currentMap === 'desert') {
+    scene.background = new THREE.Color(0xd2b48c);
+    scene.fog.color = new THREE.Color(0xd2b48c);
+  } else if (currentMap === 'docks') {
+    scene.background = new THREE.Color(0x34495e);
+    scene.fog.color = new THREE.Color(0x34495e);
+  } else {
+    scene.background = new THREE.Color(0x7ec0ee);
+    scene.fog.color = new THREE.Color(0x7ec0ee);
+  }
+}
+
+function applySettingsToEngine() {
+  if (!isScoped) { camera.fov = settings.fov; camera.updateProjectionMatrix(); }
+  scene.fog.density = settings.fog;
+  renderer.shadowMap.enabled = settings.shadows;
+  sun.castShadow = settings.shadows;
+  applyMapEnvironment();
+}
+
+// THREE.JS SAHNE & OYUN MANTIĞI
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7ec0ee);
+scene.fog = new THREE.FogExp2(0x7ec0ee, settings.fog);
+
+const camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.1, 1000);
+scene.add(camera);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.65); scene.add(ambientLight);
+const sun = new THREE.DirectionalLight(0xffffff, 0.85); sun.position.set(100, 200, 100); sun.castShadow = true; scene.add(sun);
+
+const WORLD_SIZE = 900; const buildings = [];
+
+// ÇİM ZEMİN
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE), new THREE.MeshStandardMaterial({ color: 0x1e392a }));
+grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; scene.add(grass);
+
+// YOLLAR (GRID SİSTEMİ)
+const GRID = 100, ROAD_W = 20;
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 });
+for (let x = -WORLD_SIZE/2; x <= WORLD_SIZE/2; x += GRID) {
+  const rX = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, WORLD_SIZE), roadMat);
+  rX.rotation.x = -Math.PI / 2; rX.position.set(x, 0.05, 0); rX.receiveShadow = true; scene.add(rX);
+}
+for (let z = -WORLD_SIZE/2; z <= WORLD_SIZE/2; z += GRID) {
+  const rZ = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, ROAD_W), roadMat);
+  rZ.rotation.x = -Math.PI / 2; rZ.position.set(0, 0.05, z); rZ.receiveShadow = true; scene.add(rZ);
+}
+
+// BİNALAR
+const buildingGlassMat = new THREE.MeshStandardMaterial({ color: 0x34495e, roughness: 0.2, metalness: 0.8 });
+const windowMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, emissive: 0x332200, roughness: 0.1 }); 
+const doorMat = new THREE.MeshStandardMaterial({ color: 0x8e44ad, roughness: 0.5 }); 
+const balconyMat = new THREE.MeshStandardMaterial({ color: 0x7f8c8d, metalness: 0.5 }); 
+
+for (let x = -WORLD_SIZE/2 + 50; x < WORLD_SIZE/2; x += GRID) {
+  for (let z = -WORLD_SIZE/2 + 50; z < WORLD_SIZE/2; z += GRID) {
+    const bx = x + GRID/2, bz = z + GRID/2;
+    if (Math.abs(bx) < 60 && Math.abs(bz) < 60) continue;
+    const h = 35 + Math.random() * 50;
+    const bWidth = GRID - ROAD_W - 6;
+    const bDepth = GRID - ROAD_W - 6;
+
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bWidth, h, bDepth), buildingGlassMat);
+    b.position.set(bx, h/2 + 0.1, bz); b.castShadow = b.receiveShadow = true; scene.add(b);
+    buildings.push({ x: bx, z: bz, size: bWidth });
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(3, 4, bDepth + 0.2), doorMat);
+    door.position.set(bx, 2, bz); scene.add(door);
+
+    for (let wy = 8; wy < h - 5; wy += 10) {
+      const winFront = new THREE.Mesh(new THREE.BoxGeometry(bWidth - 4, 3, 0.2), windowMat);
+      winFront.position.set(bx, wy, bz + bDepth/2 + 0.1); scene.add(winFront);
+
+      const balconySlab = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 2), balconyMat);
+      balconySlab.position.set(bx, wy - 1.5, bz + bDepth/2 + 1); scene.add(balconySlab);
+    }
+  }
+}
+
+// SOKAKTAKİ PARK EDİLMİŞ VE SÜRÜLEBİLİR ARABALAR
+const carBodyMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.3, metalness: 0.7 });
+const carGlassMat = new THREE.MeshStandardMaterial({ color: 0x2980b9, roughness: 0.1, metalness: 0.9, transparent: true, opacity: 0.8 });
+const tireMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+
+for (let i = -WORLD_SIZE/2 + 60; i < WORLD_SIZE/2; i += 120) {
+  for(let dir of [-1, 1]) {
+    const carX = i + (Math.random()*20 - 10);
+    const carZ = dir * 32;
+    createParkedCar(carX, carZ, 0);
+
+    const carX2 = dir * 32;
+    const carZ2 = i + (Math.random()*20 - 10);
+    createParkedCar(carX2, carZ2, Math.PI / 2);
+  }
+}
+
+function createParkedCar(x, z, rotationY) {
+  const carGroup = new THREE.Group();
+  
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.2, 2.0), carBodyMat);
+  body.position.y = 0.8; body.castShadow = true; carGroup.add(body);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 1.8), carGlassMat);
+  cabin.position.set(0.2, 1.7, 0); cabin.castShadow = true; carGroup.add(cabin);
+
+  const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.05), new THREE.MeshStandardMaterial({color: 0x962d22}));
+  doorTrim.position.set(0.1, 0.85, 0); carGroup.add(doorTrim);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 16);
+  wheelGeo.rotateX(Math.PI / 2);
+  const w1 = new THREE.Mesh(wheelGeo, tireMat); w1.position.set(1.3, 0.4, 1.05); carGroup.add(w1);
+  const w2 = new THREE.Mesh(wheelGeo, tireMat); w2.position.set(-1.3, 0.4, 1.05); carGroup.add(w2);
+  const w3 = new THREE.Mesh(wheelGeo, tireMat); w3.position.set(1.3, 0.4, -1.05); carGroup.add(w3);
+  const w4 = new THREE.Mesh(wheelGeo, tireMat); w4.position.set(-1.3, 0.4, -1.05); carGroup.add(w4);
+
+  carGroup.position.set(x, 0, z);
+  carGroup.rotation.y = rotationY;
+  scene.add(carGroup);
+
+  parkedCars.push({ group: carGroup, speed: 0 });
+}
+
+// ARACA BİNME / İNME MANTIĞI
+function toggleVehicleEntry() {
+  ensureAudioContext();
+  if (!inVehicle) {
+    let nearestCar = null;
+    let minDist = 6.0;
+    for (let car of parkedCars) {
+      const dist = playerGroup.position.distanceTo(car.group.position);
+      if (dist < minDist) {
+        minDist = dist;
+        nearestCar = car;
+      }
+    }
+    if (nearestCar) {
+      inVehicle = true;
+      activeCar = nearestCar;
+      playerGroup.visible = false;
+      document.getElementById('status').innerText = "Durum: Araçta (Sürücü)";
+      if (isScoped) toggleScope(false);
+    } else {
+      alert("Yakında binebileceğiniz bir araç yok! [F] tuşu ile araca yaklaşın.");
+    }
+  } else {
+    // Araçtan in
+    inVehicle = false;
+    playerGroup.position.set(activeCar.group.position.x + 3, 0, activeCar.group.position.z);
+    playerGroup.visible = true;
+    activeCar.speed = 0;
+    activeCar = null;
+    document.getElementById('status').innerText = "Durum: Yaya (FPS)";
+  }
+}
+
+// SİLAHLAR
+const weaponGroup = new THREE.Group(); camera.add(weaponGroup);
+const flash = new THREE.PointLight(0xe67e22, 0, 5); camera.add(flash);
+const weapons = {};
+
+function buildWeaponModels() {
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.8 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 });
+
+  const pistol = new THREE.Group(); pistol.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.35), metalMat));
+  weapons.pistol = pistol;
+
+  const rifle = new THREE.Group(); rifle.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.75), metalMat));
+  weapons.rifle = rifle;
+
+  const shotgun = new THREE.Group(); shotgun.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.6), metalMat)); weapons.shotgun = shotgun;
+  
+  const sniper = new THREE.Group(); sniper.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.8), darkMetal));
+  weapons.sniper = sniper;
+
+  Object.keys(weapons).forEach(k => { weapons[k].position.set(0.3, -0.22, -0.5); weapons[k].visible = false; weaponGroup.add(weapons[k]); });
+  weapons.pistol.visible = true;
+}
+buildWeaponModels();
+
+function switchWeapon(type) {
+  if (currentWeapon === type || isReloading) return;
+  currentWeapon = type; Object.keys(weapons).forEach(k => weapons[k].visible = (k === type));
+  updateWeaponUI();
+  if (isScoped) toggleScope(false);
+}
+
+const playerGroup = new THREE.Group(); scene.add(playerGroup);
+
+const bots = [];
+for(let i=0; i<15; i++) {
+  const bg = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1.8, 0.6), new THREE.MeshStandardMaterial({ color: Math.random()*0xffffff }));
+  b.position.y = 0.9; b.castShadow = true; bg.add(b);
+  bg.position.set((Math.random()-0.5)*250, 0, (Math.random()-0.5)*250);
+  scene.add(bg);
+  bots.push({ mesh: bg, alive: true, dx: (Math.random()-0.5)*0.08, dz: (Math.random()-0.5)*0.08 });
+}
+
+const keys = {}; let yaw = 0, pitch = 0;
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (gameState === 'INTRO' && (e.code === 'Space' || e.code === 'Enter')) skipIntro();
+  if (e.code === 'KeyR' && gameState === 'PLAYING') reloadWeapon();
+  if (e.code === 'KeyF' && gameState === 'PLAYING') toggleVehicleEntry();
+  if (e.code === 'Space' && gameState === 'PLAYING' && isGrounded && !inVehicle) { playerVelocityY = 0.22; isGrounded = false; }
+  if (e.code === 'Tab' && gameState === 'PLAYING' && !isTabPressed) {
+    e.preventDefault(); isTabPressed = true; wheelAngleX = 0; wheelAngleY = 0;
+    document.getElementById('weaponWheelOverlay').style.display = 'flex';
+  }
+  if (e.code === 'Escape') { if (gameState === 'PLAYING') pauseGame(); else if (gameState === 'PAUSED') resumeGame(); }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'Tab' && isTabPressed) {
+    e.preventDefault(); isTabPressed = false;
+    document.getElementById('weaponWheelOverlay').style.display = 'none';
+    if (Math.abs(wheelAngleX) > Math.abs(wheelAngleY)) {
+      if (wheelAngleX < 0) switchWeapon('pistol'); else switchWeapon('shotgun');
+    } else {
+      if (wheelAngleY < 0) switchWeapon('rifle'); else switchWeapon('sniper');
+    }
+  }
+});
+
+// VIRTUAL JOYSTICK & TOUCH
+function setupVirtualJoystick() {
+  const zone = document.getElementById('joystickZone');
+  const thumb = document.getElementById('joystickThumb');
+  let activeTouchId = null;
+  let center = { x: 0, y: 0 };
+  const maxDist = 45;
+
+  zone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (activeTouchId === null) {
+      const touch = e.changedTouches[0];
+      activeTouchId = touch.identifier;
+      const rect = zone.getBoundingClientRect();
+      center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      updateThumb(touch.clientX, touch.clientY);
+    }
+  });
+
+  window.addEventListener('touchmove', e => {
+    if (activeTouchId !== null) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === activeTouchId) { updateThumb(touch.clientX, touch.clientY); break; }
+      }
+    }
+  });
+
+  const resetJoystick = (e) => {
+    if (activeTouchId !== null) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          activeTouchId = null; joystickVector = { x: 0, y: 0 };
+          thumb.style.transform = `translate(0px, 0px)`; break;
+        }
+      }
+    }
+  };
+  window.addEventListener('touchend', resetJoystick);
+  window.addEventListener('touchcancel', resetJoystick);
+
+  function updateThumb(clientX, clientY) {
+    let dx = clientX - center.x; let dy = clientY - center.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+    thumb.style.transform = `translate(${dx}px, ${dy}px)`;
+    joystickVector = { x: dx / maxDist, y: dy / maxDist };
+  }
+}
+
+function setupMobileActionControls() {
+  const bindAction = (id, action) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', e => { e.preventDefault(); action(); });
+  };
+  bindAction('btnFire', () => shoot());
+  bindAction('btnReload', () => reloadWeapon());
+  bindAction('btnCar', () => toggleVehicleEntry());
+  bindAction('btnScope', () => { if(currentWeapon==='sniper') toggleScope(!isScoped); });
+  bindAction('btnSwitch', () => {
+    const weaponsArr = ['pistol', 'rifle', 'shotgun', 'sniper'];
+    let idx = (weaponsArr.indexOf(currentWeapon) + 1) % weaponsArr.length;
+    switchWeapon(weaponsArr[idx]);
+  });
+  bindAction('btnPause', () => { if (gameState === 'PLAYING') pauseGame(); });
+
+  let touchX = 0, touchY = 0;
+  window.addEventListener('touchstart', e => {
+    if (gameState === 'PLAYING' && e.touches.length === 1 && !e.target.closest('#mobileControls') && !e.target.closest('#hud')) {
+      touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+    }
+  });
+  window.addEventListener('touchmove', e => {
+    if (gameState === 'PLAYING' && e.touches.length === 1 && !e.target.closest('#mobileControls') && !e.target.closest('#hud')) {
+      const dx = e.touches[0].clientX - touchX;
+      const dy = e.touches[0].clientY - touchY;
+      touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+      const sensMultiplier = isScoped ? 0.25 : 1.2;
+      yaw -= dx * settings.sens * 2.0 * sensMultiplier;
+      pitch += dy * settings.sens * (settings.invertY ? 1 : -1) * 2.0 * sensMultiplier;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch));
+    }
+  });
+}
+setupVirtualJoystick();
+setupMobileActionControls();
+
+window.addEventListener('mousemove', e => {
+  if ((document.pointerLockElement === document.body || 'ontouchstart' in window === false) && gameState === 'PLAYING') {
+    if (isTabPressed) {
+      wheelAngleX += e.movementX * 0.01; wheelAngleY += e.movementY * 0.01;
+    } else {
+      const sensMultiplier = isScoped ? 0.25 : 1.0;
+      yaw -= e.movementX * settings.sens * sensMultiplier;
+      pitch += e.movementY * settings.sens * (settings.invertY ? 1 : -1) * sensMultiplier;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch));
+    }
+  }
+});
+
+window.addEventListener('mousedown', e => {
+  if (e.button === 0) isMouseDown = true;
+  if (e.button === 2 && gameState === 'PLAYING') { e.preventDefault(); if (currentWeapon === 'sniper') toggleScope(!isScoped); }
+});
+window.addEventListener('mouseup', e => { if (e.button === 0) isMouseDown = false; });
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+function toggleScope(enable) {
+  isScoped = enable;
+  const scopeEl = document.getElementById('scopeOverlay');
+  const crosshair = document.getElementById('crosshair');
+  if (isScoped) {
+    scopeEl.style.display = 'flex'; crosshair.style.display = 'none';
+    camera.fov = 20; camera.updateProjectionMatrix(); weaponGroup.visible = false;
+  } else {
+    scopeEl.style.display = 'none'; crosshair.style.display = 'block';
+    camera.fov = settings.fov; camera.updateProjectionMatrix(); weaponGroup.visible = true;
+  }
+}
+
+function reloadWeapon() {
+  if (isReloading) return;
+  const stat = weaponStats[currentWeapon];
+  if (stat.ammo >= stat.maxAmmo) return;
+  isReloading = true;
+  setTimeout(() => {
+    stat.ammo = stat.maxAmmo;
+    updateWeaponUI();
+    isReloading = false;
+  }, 800);
+}
+
+const raycaster = new THREE.Raycaster();
+function shoot() {
+  if (isReloading || inVehicle) return;
+  ensureAudioContext();
+  const stat = weaponStats[currentWeapon];
+  if (stat.ammo <= 0 && !isUltraActive) { reloadWeapon(); return; }
+
+  const now = performance.now();
+  if (now - lastFireTime < 150) return;
+  lastFireTime = now;
+  
+  if (!isUltraActive) stat.ammo--;
+  updateWeaponUI();
+
+  playGunshotSound();
+
+  recoilOffset = 0.08;
+  flash.intensity = 5; setTimeout(() => flash.intensity = 0, 45);
+
+  raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+  const intersects = raycaster.intersectObjects(bots.filter(b=>b.alive).map(b=>b.mesh), true);
+  if (intersects.length > 0) {
+    let root = intersects[0].object; while (root.parent && root.parent !== scene) root = root.parent;
+    const targetBot = bots.find(b => b.mesh === root);
+    if (targetBot && targetBot.alive) {
+      targetBot.alive = false; targetBot.mesh.rotation.x = -Math.PI / 2; targetBot.mesh.position.y = 0.3;
+      killCount++;
+      playerCash += 5000;
+      document.getElementById('kills').innerText = `Skor: ${killCount}`;
+      document.getElementById('statKills').innerText = killCount;
+      document.getElementById('playerCash').innerText = `$${playerCash.toLocaleString()}`;
+      document.getElementById('pauseCashDisplay').innerText = `$${playerCash.toLocaleString()}`;
+    }
+  }
+}
+
+function isColliding(x, z) {
+  for (let b of buildings) if (Math.abs(x - b.x) < b.size/2 + 0.5 && Math.abs(z - b.z) < b.size/2 + 0.5) return true;
+  return false;
+}
+
+function startGame() {
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('crosshair').style.display = 'block';
+  document.getElementById('mobileControls').style.display = 'block';
+  if (window.innerWidth > 768) { try { document.body.requestPointerLock(); } catch(e){} }
+  gameState = 'PLAYING';
+}
+
+function quitGame() { alert("Oyundan çıkılıyor..."); }
+
+function pauseGame() {
+  gameState = 'PAUSED';
+  if (document.pointerLockElement === document.body) { try { document.exitPointerLock(); } catch(e){} }
+  if (isScoped) toggleScope(false);
+  document.getElementById('pauseMenu').style.display = 'flex';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'none';
+  document.getElementById('mobileControls').style.display = 'none';
+}
+
+function resumeGame() {
+  document.getElementById('pauseMenu').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  if (!isScoped) document.getElementById('crosshair').style.display = 'block';
+  document.getElementById('mobileControls').style.display = 'block';
+  if (window.innerWidth > 768) { try { document.body.requestPointerLock(); } catch(e){} }
+  gameState = 'PLAYING';
+}
+
+function exitToMenu() {
+  document.getElementById('pauseMenu').style.display = 'none';
+  document.getElementById('mainMenu').style.display = 'flex';
+  document.getElementById('mobileControls').style.display = 'none';
+  if (document.pointerLockElement === document.body) { try { document.exitPointerLock(); } catch(e){} }
+  if (isScoped) toggleScope(false);
+  gameState = 'MENU';
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (gameState === 'MENU' || gameState === 'INTRO') {
+    menuTime += 0.003;
+    camera.position.x = Math.sin(menuTime) * 160; camera.position.z = Math.cos(menuTime) * 160;
+    camera.position.y = 70 + Math.sin(menuTime * 2) * 20; camera.lookAt(0, 15, 0);
+  }
+
+  if (gameState === 'PLAYING') {
+    if (isMouseDown && !isTabPressed && !inVehicle) { shoot(); }
+
+    bots.forEach(b => {
+      if (b.alive) {
+        b.mesh.position.x += b.dx; b.mesh.position.z += b.dz;
+        if (isColliding(b.mesh.position.x, b.mesh.position.z)) { b.dx *= -1; b.dz *= -1; }
+      }
+    });
+
+    let forward = 0, side = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) side -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) side += 1;
+
+    forward -= joystickVector.y;
+    side += joystickVector.x;
+
+    if (inVehicle && activeCar) {
+      // Araç sürüş fiziği
+      if (forward !== 0) {
+        activeCar.speed += forward * 0.015;
+        activeCar.speed = Math.max(-0.4, Math.min(0.8, activeCar.speed));
+      } else {
+        activeCar.speed *= 0.95; // Sürtünme
+      }
+
+      if (side !== 0 && Math.abs(activeCar.speed) > 0.02) {
+        activeCar.group.rotation.y += side * 0.03 * (activeCar.speed > 0 ? 1 : -1);
+      }
+
+      const carDx = Math.sin(activeCar.group.rotation.y) * activeCar.speed;
+      const carDz = Math.cos(activeCar.group.rotation.y) * activeCar.speed;
+      activeCar.group.position.x += carDx;
+      activeCar.group.position.z += carDz;
+
+      // Kamera aracın arkasına sabitlenir
+      const camOffset = new THREE.Vector3(
+        -Math.sin(activeCar.group.rotation.y) * 8,
+        3.5,
+        -Math.cos(activeCar.group.rotation.y) * 8
+      );
+      camera.position.copy(activeCar.group.position).add(camOffset);
+      camera.lookAt(activeCar.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+
+      const currentSpeedKmh = Math.round(Math.abs(activeCar.speed) * 160);
+      document.getElementById('speed').innerText = `Hız: ${currentSpeedKmh} km/s`;
+
+    } else {
+      // Yaya hareketi
+      if (forward !== 0 || side !== 0) {
+        const len = Math.hypot(forward, side);
+        const moveScale = Math.min(len, 1.0) * 0.28;
+        const normF = forward / (len || 1);
+        const normS = side / (len || 1);
+
+        const dx = (normF * Math.sin(yaw) - normS * Math.cos(yaw)) * moveScale;
+        const dz = (normF * Math.cos(yaw) + normS * Math.sin(yaw)) * moveScale;
+        
+        const nx = playerGroup.position.x + dx, nz = playerGroup.position.z + dz;
+        if (!isColliding(nx, playerGroup.position.z)) playerGroup.position.x = nx;
+        if (!isColliding(playerGroup.position.x, nz)) playerGroup.position.z = nz;
+      }
+
+      playerGroup.position.y += playerVelocityY;
+      if (playerGroup.position.y > 0) playerVelocityY -= 0.015;
+      else { playerGroup.position.y = 0; playerVelocityY = 0; isGrounded = true; }
+
+      playerGroup.rotation.y = yaw; 
+      camera.position.set(playerGroup.position.x, playerGroup.position.y + 1.8, playerGroup.position.z);
+
+      const lookTarget = new THREE.Vector3(
+        camera.position.x + Math.sin(yaw) * Math.cos(pitch),
+        camera.position.y + Math.sin(pitch),
+        camera.position.z + Math.cos(yaw) * Math.cos(pitch)
+      );
+      camera.lookAt(lookTarget);
+      document.getElementById('speed').innerText = `Hız: 0 km/s`;
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+applySettingsToEngine();
+startIntroSequence();
+animate();
+</script>
+</body>
+</html>
